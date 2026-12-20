@@ -4,6 +4,13 @@ Panel de escritorio para Windows x64 con un control para Android. Presenta 12 es
 
 **[Guía de instalación y uso](LEEME.txt)**
 
+## Novedades de la versión 1.1
+
+- El mosaico visita por turnos las webs de la página visible, captura cada ventana completa y libera la vista temporal. Las imágenes solo se mantienen en memoria. Los controles de privacidad por ventana permiten excluir sitios de esa carga automática.
+- «Actualiza el mosaico» pide una actualización inmediata. Los intervalos disponibles son 1, 3 y 5 minutos, además del modo manual.
+- «Cambio pantalla» mueve el panel al siguiente monitor extendido y conserva la vista activa. El botón del monitor hace lo mismo. El control Android original admite la orden por voz sin instalar otro APK.
+- El explorador muestra el contenido de la carpeta. Los programas configurados muestran la última captura de su ventana cuando está disponible. No se ejecutan al iniciar el mosaico.
+
 ## Diseño
 
 - Windows Forms y .NET Framework 4.8 alojan el panel en WebView2. El contenido de cada web se abre en otra vista sin acceso al puente de comandos. Por defecto se libera al salir.
@@ -25,7 +32,7 @@ Usa Linux, JDK 17, Android SDK Platform 34, Build Tools 34.0.0 y zip. Define `JA
 
 ## Verificación
 
-Tras compilar el panel, instala Playwright para Python y Chromium. Ejecuta `python test_ui.py`. Para usar un Chromium local define `CHROMIUM` con su ruta. La prueba simula el puente de Windows y cubre navegación, comandos, notas, alta y eliminación de ventanas, paginación, ajustes y cuatro tamaños de pantalla.
+Tras compilar el panel, instala Playwright para Python y Chromium. Ejecuta `python test_ui.py`. Para usar un Chromium local define `CHROMIUM` con su ruta. La prueba simula el puente de Windows y cubre navegación, comandos, notas, alta y eliminación de ventanas, paginación, ajustes y cuatro tamaños de pantalla. También comprueba el cambio de monitor por voz, la exclusión de ventanas privadas, el formato del catálogo móvil y el ajuste de las imágenes sin recortar.
 
 Antes de distribuir una nueva versión, comprueba en equipos reales el inicio y cierre de Windows, el lector de voz, la vinculación del visor, la vista de aplicaciones externas y una sesión Android por Wi-Fi y por datos móviles.
 

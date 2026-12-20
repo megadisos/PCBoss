@@ -39,6 +39,7 @@ partial class Boss : Form
         public string id { get; set; }
         public string path { get; set; }
         public string kind { get; set; }
+        public bool @private { get; set; }
     }
     class Settings
     {
@@ -71,7 +72,7 @@ partial class Boss : Form
     }
     Boss()
     {
-        Text = "PCBoss";
+        Text = "PCBoss 1.1";
         StartPosition = FormStartPosition.Manual;
         FormBorderStyle = FormBorderStyle.None;
         Bounds = Screen.FromPoint(Cursor.Position).Bounds;
@@ -136,11 +137,15 @@ partial class Boss : Form
         Resize += (s, e) =>
         {
             if (WindowState == FormWindowState.Minimized)
+            {
+                CancelPreview();
                 Restore();
+            }
         };
         FormClosing += (s, e) =>
         {
             ending = true;
+            CancelPreview();
             tick.Stop();
             EndApp();
             mobile?.Dispose();
@@ -191,6 +196,7 @@ partial class Boss : Form
             case "ready":
                 Send(new { type = "ready", data = saved });
                 tick.Start();
+                AnnounceDisplay(false);
                 Stats();
                 if (!hotkey)
                     Notify("Ctrl + Alt + M está en uso. Usa el botón Mosaico.");
@@ -206,12 +212,20 @@ partial class Boss : Form
                 previews = B("previews");
                 if (light)
                     Trim();
+                SetTiles(S("tiles"), int.TryParse(S("interval"), out int interval) ? interval : 180);
                 if (firstSync)
                 {
                     firstSync = false;
                     if (B("minimize"))
-                        Tidy();
+                        await SampleBeforeTidy();
                 }
+                break;
+            case "display":
+                SwitchDisplay();
+                break;
+            case "refresh":
+                RequestRefresh();
+                if (Mosaic && !camBusy && tiles.Any(x=>x.kind=="cam")) Camera();
                 break;
             case "save":
                 var data = S("data");
@@ -237,6 +251,8 @@ partial class Boss : Form
                 await Open(id, S("url"), B("cam"), int.Parse(S("top")));
                 break;
             case "forget":
+                CancelPreview();
+                nextPreview.Remove(id);
                 if (cache.TryGetValue(id, out var old))
                 {
                     cache.Remove(id);
@@ -275,6 +291,14 @@ partial class Boss : Form
                 break;
             case "link":
                 Link();
+                break;
+            case "folders":
+                try
+                {
+                    var folders = await Task.Run(() => Listing(path, true));
+                    if (previews && !ending) Send(folders);
+                }
+                catch { Send(new {type="folderError"}); }
                 break;
             case "list":
                 Send(await Task.Run(() => Listing(path)));
@@ -396,7 +420,10 @@ partial class Boss : Form
         {
             if (seconds++ % 2 == 0)
                 Stats();
-            if (seconds % 4 == 1 && !camBusy && previews && activeId == "" && catalog.Contains("\"cam\""))
+            PreviewTick();
+            if (seconds % 2 == 1 && programId != null && appHandle != IntPtr.Zero && previews)
+                _ = SampleProgram(programId, null, appHandle, appPid);
+            if (seconds % 4 == 1 && !camBusy && Mosaic && tiles.Any(x=>x.kind=="cam"))
                 Camera();
             var m = mobile;
             if (m != null && m.Share && !sharingBusy &&
@@ -485,16 +512,19 @@ partial class Boss : Form
             cache.Remove(id);
         try
         {
-            var snap = previews && id != "cam" ? Snap(v, 460) : Task.FromResult<byte[]>(null);
+            if (previews && id != "cam") Defer(id, period);
+            var snap = previews && id != "cam" ? Snap(v, 720) : Task.FromResult<byte[]>(null);
             v.Visible = false;
             if (v.CoreWebView2 != null)
                 v.CoreWebView2.IsMuted = true;
             var data = await snap;
-            if (data != null)
+            if (previews && HasContent(data))
                 Send(new { type = "shot", id, data = Convert.ToBase64String(data) });
+            else if (id != "cam") nextPreview.Remove(id);
         }
         catch
         {
+            nextPreview.Remove(id);
         }
         finally
         {
@@ -674,6 +704,8 @@ partial class Boss : Form
         }
         return false;
     }
+    class ViewerCameras { public ViewerId[] cameras { get; set; } }
+    class ViewerId { public string id { get; set; } }
     async void Camera()
     {
         camBusy = true;
@@ -685,11 +717,18 @@ partial class Boss : Form
                 json.Deserialize<Dictionary<string, object>>(await local.GetStringAsync(Root + "api/status"));
             var workers = (Dictionary<string, object>)status["workers"];
             var key = workers.Keys.FirstOrDefault();
+            // The viewer starts a worker lazily when the first snapshot is requested.
+            if (key == null)
+            {
+                var cfg = json.Deserialize<ViewerCameras>(await local.GetStringAsync(Root + "api/config"));
+                key = cfg?.cameras?.FirstOrDefault()?.id;
+            }
+            if (!Mosaic || !tiles.Any(x=>x.kind=="cam")) return;
             if (key == null || !System.Text.RegularExpressions.Regex.IsMatch(key, @"^[a-zA-Z0-9_-]+$"))
                 return;
             var bytes = await local.GetByteArrayAsync(Root + "snapshot/" + key + ".jpg");
-            using (var ms = new MemoryStream(bytes)) using (var img = Image.FromStream(ms)) if (previews)
-                Send(new { type = "camera", data = Convert.ToBase64String(Jpeg(img, 480)) });
+            using (var ms = new MemoryStream(bytes)) using (var img = Image.FromStream(ms)) if (Mosaic && tiles.Any(x=>x.kind=="cam"))
+                Send(new { type = "camera", data = Convert.ToBase64String(Jpeg(img, 720)) });
         }
         catch
         {

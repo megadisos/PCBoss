@@ -117,6 +117,7 @@ partial class Boss
             return;
         }
         base.WndProc(ref m);
+        if (m.Msg == 0x007e && !firstSync) Ui(DisplaysChanged); // WM_DISPLAYCHANGE
     }
     void BringPanel()
     {
@@ -137,6 +138,7 @@ partial class Boss
     Form floating;
     IntPtr appHandle;
     int appPid, launchVersion;
+    string programId;
     readonly Dictionary<string, Process> launched = new Dictionary<string, Process>();
     void EndApp()
     {
@@ -150,6 +152,7 @@ partial class Boss
                 ShowWindowAsync(appHandle, 6);
         }
         appHandle = IntPtr.Zero;
+        programId = null;
     }
     async Task Launch(string id)
     {
@@ -205,8 +208,10 @@ partial class Boss
             {
                 appHandle = hwnd;
                 appPid = p.Id;
-                ShowWindowAsync(hwnd, 3);
-                SetForegroundWindow(hwnd);
+                programId = target.@private ? null : id;
+                MoveProgram(hwnd, appPid, Screen.FromControl(this));
+                await Task.Delay(500);
+                if (version == launchVersion && programId != null) await SampleProgram(id, null, hwnd, appPid);
                 return;
             }
             await Task.Delay(180);
@@ -216,7 +221,7 @@ partial class Boss
         !string.IsNullOrEmpty(p) && p.Length > 3 && p[1] == ':' && p[2] == '\\' &&
         Path.GetExtension(p).Equals(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(p) &&
         !string.Equals(p, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
-    static byte[] AppFrame(IntPtr h, int pid)
+    static byte[] AppFrame(IntPtr h, int pid, int width = 1366)
     {
         GetWindowThreadProcessId(h, out var owner);
         if (h == IntPtr.Zero || owner != pid || IsIconic(h) || !GetWindowRect(h, out var rect))
@@ -239,10 +244,10 @@ partial class Boss
                     g.ReleaseHdc(dc);
                 }
             }
-            return Jpeg(bmp, 1366);
+            return Jpeg(bmp, width);
         }
     }
-    static object Listing(string path)
+    static object Listing(string path, bool mini = false)
     {
         var list = new List<object>();
         string parent = "", label = "Este equipo";
@@ -283,6 +288,7 @@ partial class Boss
                                size = dir ? "" : Math.Ceiling(((FileInfo)f).Length / 1024.0) + " KB" });
             }
         }
+        if (mini) return new { type = "folders", path, label, list = list.Take(8).ToArray() };
         return new { type = "files", path, label, parent, list };
     }
 }

@@ -1,4 +1,4 @@
-PCBoss 1.0  |  Guía rápida
+PCBoss 1.1  |  Guía rápida
 
 WINDOWS 10 / 11 DE 64 BITS
 Extrae la carpeta entera en una ubicación local. Ejecuta PCBoss.exe sin
@@ -13,6 +13,22 @@ en Ajustes para el siguiente inicio. Pulsa Esc o Mosaico para regresar.
 En aplicaciones externas usa el botón flotante o Ctrl + Alt + M.
 Cierra PCBoss con la X o Alt + F4. Los programas externos siguen abiertos.
 
+ACTUALIZAR DESDE 1.0
+Cierra PCBoss antes de iniciar la versión nueva. Extrae este ZIP en otra
+carpeta. Se reutilizan tus ventanas, notas, perfil y visor vinculados.
+No necesitas reinstalar el APK. Genera otro QR para conectar el teléfono.
+
+CAMBIAR DE MONITOR
+Con dos o más pantallas en modo Extender, di «cambio pantalla» o pulsa
+el icono de monitor de la barra superior. Se mueve PCBoss con la vista
+actual y se ajusta al tamaño de destino. Otra orden vuelve al primer
+monitor si tienes dos. También puedes decir «cambia de pantalla» o
+«siguiente pantalla» en el PC o en el control Android.
+El orden es de izquierda a derecha y luego de arriba a abajo. Si Windows
+duplica la imagen, pulsa Windows + P y elige Extender para separar las
+pantallas. Algunos programas externos gestionan su propia pantalla o
+se ejecutan con otros permisos y no admiten el traslado automático.
+
 VENTANAS
 Pulsa Añadir para registrar una web HTTP/HTTPS o elegir un .exe de confianza.
 No agregues intérpretes de comandos, instaladores ni herramientas administrativas.
@@ -22,10 +38,28 @@ nombre, editar la URL o quitar la ventana. Añadir también recupera las origina
 El explorador muestra hasta 1000 entradas por carpeta. Un archivo se selecciona
 en el Explorador de Windows para que tú decidas si abrirlo.
 
-Ahorro de RAM está activo de fábrica. Se carga cada web al entrar y se cierra
-su vista al volver. Guarda tus cambios antes de salir. El mosaico conserva
-una miniatura de la última vista web en memoria, no un vídeo de cada página.
-Puedes desactivar las miniaturas o mantener abiertas las webs en Ajustes.
+MOSAICO CON CONTENIDO
+Las webs de la página visible se cargan por turnos, una a la vez, con
+la sesión de PCBoss. Al arrancar aparecerán iconos hasta que cada página
+termine de cargar. La hora indica cuándo se tomó la imagen. Si ves una
+pantalla de inicio de sesión, abre esa ventana e inicia sesión dentro de
+PCBoss. Si una página falla, queda su última captura disponible o el icono.
+Pulsa la flecha circular de la barra o di «actualiza el mosaico». En Ajustes
+elige 1, 3 o 5 minutos entre actualizaciones o solo al iniciar y bajo demanda.
+La frecuencia por defecto es 3 minutos, sujeta a los tiempos de carga.
+Para evitar visitar automáticamente un sitio o mostrar información privada,
+abre los tres puntos de la ventana y marca Ocultar el contenido en el mosaico.
+Esto solo oculta la miniatura. Si compartes la pantalla y abres la ventana,
+el contenido seguirá siendo visible para el control móvil. Para ocultar todas
+las vistas privadas desactiva Mostrar el contenido de las ventanas en Ajustes.
+
+Los programas de Windows no se ejecutan automáticamente. Se intenta capturar
+una ventana del programa configurado si ya está abierta o al abrirla con
+PCBoss. Si está minimizada o no admite captura se conserva la última imagen
+disponible. El explorador muestra hasta seis entradas de la carpeta actual.
+Las notas muestran el inicio del texto y el estado del PC conserva sus métricas.
+Las miniaturas se mantienen en memoria durante esta sesión. El ahorro de RAM
+cierra las webs al volver. Guarda tus cambios antes de salir.
 Algunos sitios limitan el acceso en navegadores integrados. Usa Navegador
 para abrirlos en tu navegador habitual. La sesión externa es independiente.
 La vista remota no muestra ese navegador externo.

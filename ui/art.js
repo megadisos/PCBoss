@@ -1,4 +1,6 @@
 const paths = {
+  monitor:
+    '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8M8 11h8M13 8l3 3-3 3"/>',
   mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3"/>',
   phone: '<rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18h2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M9 4l1-2h4l1 2 2 1 3 .2 2 3.5-1.7 2v2.7l1.7 2-2 3.5-3 .1-2 1-1 2h-4l-1-2-2-1-3-.1-2-3.5 1.7-2v-2.7l-1.7-2L4 5.2 7 5Z"/>',

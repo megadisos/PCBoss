@@ -40,12 +40,24 @@ const defaults = [
   ['files', 'Explorador de archivos'],
   ['chat', 'ChatGPT', 'https://chatgpt.com/'],
 ].map(([id, name, url]) => ({ id, name, url, kind: id === 'cam' ? 'cam' : url ? 'web' : id, art: id }))
-let state = { items: [...defaults], notes: '', minimize: true, previews: true, light: true },
+let state = {
+    items: [...defaults],
+    notes: '',
+    minimize: true,
+    previews: true,
+    light: true,
+    interval: 180,
+  },
   page = 0,
   current = null,
   organize = false,
   voice = false,
   remote = null,
+  progress = {},
+  times = {},
+  display = { number: 1, count: 1 },
+  miniFiles = null,
+  fileError = false,
   shot = {},
   stats = {},
   timer,
@@ -109,6 +121,12 @@ function command(text, fromPhone = false) {
     ['mosaico', 'inicio', 'volver', 'regresa', 'vuelve'].includes(s)
   )
     return home()
+  if (
+    /^(cambia|cambio|cambiar)( de| la| el)? (pantalla|monitor)$/.test(s) ||
+    ['siguiente pantalla', 'siguiente monitor'].includes(s)
+  )
+    return send('display')
+  if (s === 'actualiza el mosaico' || s === 'actualizar mosaico') return reloadMosaic()
   if (['siguiente', 'siguiente pagina', 'pagina siguiente'].includes(s)) return change(1)
   if (['anterior', 'pagina anterior', 'anterior pagina'].includes(s)) return change(-1)
   if (!fromPhone && !/^(abre|abrir|muestra|ver|ventana) /.test(s)) return
@@ -128,7 +146,14 @@ function save() {
   sync()
 }
 function sync() {
+  // The local preview plan is deliberately separate from the phone's public catalog.
+  const visible =
+    !current && state.previews
+      ? state.items.slice(page * 12, page * 12 + 12).filter((x) => !x.private)
+      : []
   send('sync', {
+    tiles: JSON.stringify(visible.map(({ id, kind, url, path }) => ({ id, kind, url, path }))),
+    interval: state.interval,
     catalog: JSON.stringify({
       items: state.items.map(({ id, name }) => ({ id, name })),
       current: current?.id || '',
@@ -160,8 +185,12 @@ function globalBar() {
       ? btn('phone', 'phone', 'Control móvil', remote ? 'soft on' : 'soft') +
         btn('prefs', 'gear', '', '', 'Ajustes')
       : '') +
+    (!current && state.previews ? btn('reloadTiles', 'reload', '', '', 'Actualizar vistas') : '') +
+    btn('monitor', 'monitor', '', '', 'Cambiar de pantalla') +
     btn('min', 'mini', '', '', 'Minimizar') +
     btn('quit', 'close', '', '', 'Cerrar PCBoss')
+  updateDisplay()
+  if ($('#reloadTiles')) $('#reloadTiles').onclick = reloadMosaic
   $('#mic').onclick = () => {
     send('voice', {
       on: !voice,
@@ -206,30 +235,108 @@ function updatePC() {
         stats.drive
       : 'Consultando Windows…'
 }
-function caption(x) {
-  return (
-    {
-      pc: 'Rendimiento en tiempo real',
-      notes: state.notes ? state.notes.length + ' caracteres' : 'Bloc personal',
-      files: 'Este equipo',
-      app: 'Aplicación de Windows',
-      cam: camFrame ? 'Visor VTA+ · Vista periódica' : 'Visor VTA+',
-    }[x.kind] || (shot[x.id] ? 'Última vista · ' : '') + new URL(x.url).hostname.replace(/^www\./, '')
-  )
+function tileStatus(x) {
+  if (x.kind === 'pc') return 'En vivo'
+  if (!state.previews || x.private) return 'Oculta'
+  if (x.kind === 'notes') return state.notes ? state.notes.length + ' car.' : 'Vacía'
+  if (x.kind === 'cam') return camFrame ? 'Cada 4 s' : 'Visor VTA+'
+  if (x.kind === 'files')
+    return folder ? folder.split(/[\\/]/).filter(Boolean).pop() || 'Carpeta' : 'Este equipo'
+  if (progress[x.id] === 'loading') return 'Cargando…'
+  if (progress[x.id] === 'unavailable') return shot[x.id] ? 'Última vista' : 'Sin vista'
+  if (shot[x.id]) return times[x.id] || 'Última vista'
+  if (x.kind === 'app') return 'Windows'
+  return 'En espera'
 }
 function tileContent(x) {
   if (x.kind === 'pc') return '<div class="metrics miniStats">' + meters() + '</div>'
-  if (x.kind === 'notes' && state.notes)
-    return '<div class="note">' + esc(state.notes.slice(0, 230)) + '</div>'
+  if (!state.previews || x.private) return art(x.art, x.id)
+  if (x.kind === 'notes')
+    return (
+      '<div class="note">' +
+      (state.notes ? esc(state.notes.slice(0, 440)) : '<span>Escribe tu primera nota…</span>') +
+      '</div>'
+    )
+  if (x.kind === 'files') {
+    if (miniFiles?.length)
+      return (
+        '<div class="folders">' +
+        miniFiles
+          .slice(0, 6)
+          .map(
+            (f) =>
+              '<div>' + icon(f.dir ? 'folder' : 'file', 17) + '<span>' + esc(f.name) + '</span></div>',
+          )
+          .join('') +
+        '</div>'
+      )
+    return (
+      '<div class="empty">' +
+      icon('folder', 30) +
+      '<span>' +
+      (miniFiles === null
+        ? 'Leyendo carpetas…'
+        : fileError
+          ? 'No se pudo leer la carpeta'
+          : 'Carpeta vacía') +
+      '</span></div>'
+    )
+  }
   const pic = x.kind === 'cam' ? camFrame : shot[x.id]
-  return pic && state.previews
-    ? '<img class="preview" alt="" src="data:image/jpeg;base64,' + pic + '">'
-    : art(x.art, x.id)
+  if (pic)
+    return '<img class="preview" draggable="false" alt="" src="data:image/jpeg;base64,' + pic + '">'
+  const hint =
+    x.kind === 'cam'
+      ? 'Abre el visor para ver la cámara'
+      : x.kind === 'app'
+        ? 'Abre el programa para ver su ventana'
+        : progress[x.id] === 'unavailable'
+          ? 'Abre la página para comprobar el acceso'
+          : new URL(x.url).hostname.replace(/^www\./, '')
+  return art(x.art, x.id) + '<span class="hint">' + esc(hint) + '</span>'
 }
+function storeFrame(id, data) {
+  shot[id] = data
+  times[id] = new Date().toLocaleTimeString('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  progress[id] = 'ready'
+  refresh(id)
+}
+function clearFrame(id) {
+  delete shot[id]
+  delete times[id]
+  delete progress[id]
+  if (id === 'cam') camFrame = ''
+  if (id === 'files') miniFiles = null
+}
+function readFolders() {
+  if (!current && state.previews && !get('files')?.private && $('[data-id="files"]'))
+    send('folders', { path: folder })
+}
+function reloadMosaic() {
+  if (current || !state.previews) return
+  readFolders()
+  send('refresh')
+  notify('Actualizando las vistas de esta página…')
+}
+function updateDisplay() {
+  const b = $('#monitor')
+  if (!b) return
+  b.title = b.ariaLabel = 'Cambiar de pantalla · ' + display.number + ' de ' + display.count
+  b.innerHTML =
+    icon('monitor') +
+    (display.count > 1 ? '<span>' + display.number + '/' + display.count + '</span>' : '')
+  b.onclick = () => send('display')
+}
+
 function home() {
   if (dlg.open) dlg.close()
   if (current) send('hide')
   current = null
+  for (const id of Object.keys(progress)) if (progress[id] === 'loading') delete progress[id]
   opened = ''
   page = Math.min(page, pages() - 1)
   document.body.className = ''
@@ -241,6 +348,8 @@ function home() {
     const n = page * 12 + i,
       e = document.createElement('section')
     e.className = 'tile'
+    e.dataset.kind = x.kind
+    e.classList.toggle('loading', progress[x.id] === 'loading')
     e.style.setProperty('--c', colors[x.art])
     e.dataset.id = x.id
     e.innerHTML =
@@ -253,7 +362,7 @@ function home() {
       '</span><div class="caption"><b>' +
       esc(x.name) +
       '</b><small>' +
-      esc(caption(x)) +
+      esc(tileStatus(x)) +
       '</small></div><span class="go">' +
       icon(organize ? 'move' : 'arrow') +
       '</span></button>' +
@@ -321,6 +430,7 @@ function home() {
   }
   clock()
   sync()
+  readFolders()
 }
 function clock() {
   if ($('time')) {
@@ -346,7 +456,8 @@ function refresh(id) {
     x = get(id)
   if (e && x) {
     e.querySelector('.visual').innerHTML = tileContent(x)
-    e.querySelector('small').textContent = caption(x)
+    e.querySelector('.caption small').textContent = tileStatus(x)
+    e.classList.toggle('loading', progress[id] === 'loading')
   }
 }
 function openTile(x) {
@@ -488,6 +599,13 @@ function edit(x) {
             ? '<p>Visor VTA+ · 127.0.0.1:8765</p>' +
               btn('link', 'folder', 'Vincular Visor VTA+', 'soft')
             : ''
+    if (kind() !== 'pc')
+      $('#detail').insertAdjacentHTML(
+        'beforeend',
+        '<label><input id="privacy" type="checkbox" ' +
+          (x?.private ? 'checked' : '') +
+          '>Ocultar el contenido en el mosaico</label>',
+      )
     if ($('#choose')) $('#choose').onclick = () => send('pick')
     if ($('#link')) $('#link').onclick = () => send('link')
   }
@@ -500,6 +618,7 @@ function edit(x) {
       return err('Escribe un nombre único para esta ventana.')
     let y = x ? { ...x } : { id: 'u' + Date.now(), art: kind(), kind: kind() }
     y.name = name
+    y.private = !!$('#privacy')?.checked
     if (kind() === 'web') {
       try {
         let v = $('#address').value.trim()
@@ -520,7 +639,7 @@ function edit(x) {
       return err('Posición incorrecta.')
     if (x) {
       state.items.splice(state.items.indexOf(x), 1)
-      delete shot[x.id]
+      clearFrame(x.id)
       send('forget', { id: x.id })
     }
     state.items.splice(n, 0, y)
@@ -536,6 +655,7 @@ function edit(x) {
           btn('yes', null, 'Quitar ventana', 'danger soft'),
       )
       $('#yes').onclick = () => {
+        clearFrame(x.id)
         state.items = state.items.filter((y) => x.id !== y.id)
         send('forget', { id: x.id })
         save()
@@ -566,10 +686,10 @@ function edit(x) {
 function settings() {
   modal(
     'Ajustes',
-    '<p>PCBoss · Windows x64</p>' +
+    '<p>PCBoss 1.1 · Windows x64</p>' +
       [
         ['light', 'Ahorrar RAM al volver al mosaico'],
-        ['previews', 'Mostrar miniaturas de páginas y cámaras'],
+        ['previews', 'Mostrar el contenido de las ventanas'],
         ['minimize', 'Minimizar otras aplicaciones al iniciar'],
       ]
         .map(
@@ -583,17 +703,43 @@ function settings() {
             '</label>',
         )
         .join('') +
-      '<p>Con el ahorro activo se cierran las vistas web al salir. Guarda los formularios antes de cambiar de ventana. Las miniaturas se mantienen solo en memoria.</p><h3>Comandos de voz</h3><p>«Abre ventana cámaras», «abre el asistente», «abre ventana tres» o «vuelve a mosaico». En el PC, activa Voz para escuchar sin conexión. Para Customania también puedes decir «abre tienda».</p><p>Esc vuelve al mosaico. Ctrl + Alt + M también funciona desde otras aplicaciones.</p>' +
+      '<label for="interval">Actualizar las páginas web</label><select id="interval">' +
+      [
+        [60, 'Cada minuto'],
+        [180, 'Cada 3 minutos'],
+        [300, 'Cada 5 minutos'],
+        [0, 'Al iniciar y bajo demanda'],
+      ]
+        .map(
+          ([n, t]) =>
+            '<option value="' +
+            n +
+            '" ' +
+            (state.interval === n ? 'selected' : '') +
+            '>' +
+            t +
+            '</option>',
+        )
+        .join('') +
+      '</select>' +
+      '<p>Las webs visibles se abren por turnos para obtener sus miniaturas. Con el ahorro activo se cierran al volver. Guarda los formularios antes de salir. Puedes ocultar cada vista desde los tres puntos.</p><h3>Voz y pantallas</h3><p>«Abre ventana cámaras», «cambio pantalla», «actualiza el mosaico» y «vuelve a mosaico». Usa pantallas extendidas para cambiar de monitor. Ctrl + Alt + M regresa al panel.</p>' +
       btn('ok', null, 'Guardar', 'primary wide'),
   )
   $('#ok').onclick = () => {
     for (const k of ['light', 'previews', 'minimize']) state[k] = $('#' + k).checked
+    const interval = Number($('#interval').value),
+      changed = interval !== state.interval
+    state.interval = interval
     if (!state.previews) {
+      progress = {}
+      times = {}
+      miniFiles = null
       shot = {}
       camFrame = ''
     }
     save()
     home()
+    if (changed && state.previews) reloadMosaic()
   }
 }
 function phone() {
@@ -688,14 +834,28 @@ function receive(m) {
         $('#reload').onclick = () => send('reload')
       }
       break
+    case 'display':
+      display = m
+      updateDisplay()
+      if (m.notify)
+        notify(
+          m.count > 1
+            ? 'Pantalla ' + m.number + ' de ' + m.count
+            : 'Una sola pantalla. Usa Windows + P y elige Extender.',
+        )
+      break
+    case 'preview':
     case 'shot':
-      if (state.previews && get(m.id)) {
-        shot[m.id] = m.data
-        refresh(m.id)
+      if (state.previews && get(m.id) && !get(m.id).private) {
+        if (m.data) storeFrame(m.id, m.data)
+        else {
+          progress[m.id] = m.status
+          refresh(m.id)
+        }
       }
       break
     case 'camera':
-      if (state.previews) {
+      if (state.previews && get('cam') && !get('cam').private) {
         camFrame = m.data
         camTime = Date.now()
         refresh('cam')
@@ -715,8 +875,20 @@ function receive(m) {
       $('#retry').onclick = () => openTile(current)
       if ($('#link')) $('#link').onclick = () => send('link')
       break
+    case 'folders':
+    case 'folderError':
+      if (!current && state.previews && !get('files')?.private && (!m.path || m.path === folder)) {
+        miniFiles = m.list || []
+        fileError = m.type === 'folderError'
+        refresh('files')
+      }
+      break
     case 'files':
       if (!$('#listing')) return
+      if (state.previews && !get('files')?.private) {
+        miniFiles = m.list.slice(0, 6)
+        fileError = false
+      }
       folder = m.path
       listing = m.list
       $('#dir').textContent = m.label
@@ -735,8 +907,13 @@ document.onkeydown = (e) => {
     if (/^[1-9]$/.test(e.key)) openTile(state.items[page * 12 + Number(e.key) - 1])
   }
 }
+let lastFileUpdate = Date.now()
 setInterval(() => {
   clock()
+  if (!current && Date.now() - lastFileUpdate > 30000) {
+    lastFileUpdate = Date.now()
+    readFolders()
+  }
   if (camFrame && Date.now() - camTime > 12500) {
     camFrame = ''
     refresh('cam')
