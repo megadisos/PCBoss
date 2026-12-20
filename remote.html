@@ -1,0 +1,112 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PCBoss · Control móvil</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px;max-width:680px;min-height:100vh;font:15px Arial,sans-serif;background:radial-gradient(ellipse at 15% 5%,#11283e,transparent 55%),#060c17;color:#e6f5ff;color-scheme:dark}
+header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+header b{letter-spacing:1.5px;font-size:22px}em{color:#6df3ff;font-style:normal}
+small,p{color:#abc0da;font-size:13px;line-height:1.5}button,a,input{font:inherit;color:inherit;text-align:center;display:block;background:#132137;border:1px solid #2e4865;border-radius:15px;min-height:48px;cursor:pointer;padding:12px;text-decoration:none}input{width:100%;cursor:text}button:active,a:active,.active{background:#184858;border-color:#69efff}
+nav button,section button{flex:1}#say,a{background:#6df3ff;color:#082335;font-weight:700}a{margin-bottom:14px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:14px 0}
+main button{min-height:76px;text-align:left;font-weight:600;overflow-wrap:anywhere;background:linear-gradient(125deg,#172943,#10192c)}main button.active{background:#123745}
+main small{display:block;color:#72ecff;font-family:monospace;margin-bottom:4px}
+#msg{text-align:center;margin:10px 0;min-height:19px}#screen{display:none}#bar{margin:14px 0}
+.watch #screen{display:flex;position:fixed;inset:0;justify-content:center;align-items:center;background:black;z-index:1}
+#picture{height:100%;width:100%;object-fit:contain}#picture:not([src]){display:none}
+.watch nav{position:fixed;bottom:7px;right:8px;z-index:4;opacity:.85;gap:6px;margin:0}
+.watch nav button{font-size:13px;min-height:40px;white-space:nowrap;padding:9px;background:#11233b;border-radius:30px}.watch #say{background:#71eaff}
+.watch #msg{position:fixed;top:4px;left:8px;background:#07101ee0;z-index:3;padding:5px;border-radius:8px}.watch #msg:empty{display:none}
+.watch{overflow:hidden}#leave{display:none}.watch #leave{display:block}.watch #view{display:none}
+@media(orientation:landscape){body{max-width:1000px}main{grid-template-columns:repeat(4,1fr)}}
+</style>
+<header><b>PC<em>BOSS</em></b><small id="status">Conectando…</small></header>
+<a id="install">Abrir PCBoss Voz</a>
+<div id="screen"><img id="picture" alt="Vista remota del panel"></div>
+<nav><button id="home">Mosaico</button><button id="say"><svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:middle;margin-right:5px" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3"/></svg>Hablar</button><button id="leave">Control</button></nav>
+<button id="view" style="width:100%">Ver mosaico · Acceso remoto</button>
+<p id="msg" role="status"></p>
+<main></main>
+<section><button id="prev">‹ Anterior</button><small id="page"></small><button id="next">Siguiente ›</button></section>
+<div id="bar"><input id="text" placeholder="Escribe o dicta con tu teclado" maxlength="100"><button id="submit" style="width:100%;margin-top:8px">Enviar orden</button></div>
+<p>Prueba «Abre ventana cámaras», «abre ventana dos» o «vuelve a mosaico». Gira el celular para ver la pantalla completa. El reconocimiento de voz depende de Android y puede usar internet.</p>
+<button id="reset" style="width:100%">Desvincular este celular</button>
+<script>
+const $=id=>document.getElementById(id)
+const app=/*NATIVE*/false, key=/*KEY*/location.hash.slice(1)
+let allowed=false,watching=false,previous='',last='',busy=false,fetching=false,old='',timeout
+if(app)$('install').remove()
+else{
+ $('install').href='intent://link/'+location.hostname+'/'+key+'#Intent;scheme=pcboss;package=co.pcboss.control;end'
+ $('say').textContent='Dictar'
+}
+function message(t){$('msg').textContent=t;clearTimeout(timeout);if(t)timeout=setTimeout(()=>$('msg').textContent='',4600)}
+async function request(path,command){
+ const ac=new AbortController(),id=setTimeout(()=>ac.abort(),5500)
+ try{
+ let r=await fetch('/'+path,{method:command?'POST':'GET',body:command,headers:{'X-PCBoss':key},cache:'no-store',signal:ac.signal,redirect:'error',credentials:'omit'})
+ if(r.status===403)throw Error('Vuelve a escanear el QR del PC.')
+ if(r.status===404)throw Error('Activa la vista remota en Control móvil del PC.')
+ if(!r.ok)throw Error('El PC no respondió.')
+ return r
+ }finally{clearTimeout(id)}
+}
+async function poll(){
+ if(busy||document.hidden)return;busy=true
+ try{
+ const payload=await(await request('state')).json(),data=payload.panel;allowed=payload.canView;if(!allowed&&watching)leave()
+ $('status').textContent='Conectado'
+ let stamp=JSON.stringify(data)
+ if(previous!==stamp){
+ previous=stamp;$('page').textContent=data.page+' / '+data.pages
+ $('prev').disabled=data.page===1;$('next').disabled=data.page===data.pages
+ const main=document.querySelector('main');main.textContent=''
+ data.items.forEach((it,i)=>{
+ let b=document.createElement('button'),n=document.createElement('small')
+ n.textContent=String(i+1).padStart(2,'0');b.append(n,document.createTextNode(it.name))
+ if(it.id===data.current)b.className='active'
+ b.onclick=()=>{if(allowed&&!watching)$('view').click();send('open:'+it.id)};main.append(b)
+ })
+ if(data.current!==last){last=data.current;clearPicture()}
+ }
+ }catch(e){$('status').textContent='Sin conexión';message(e.message.includes('QR')?e.message:'Verifica la red y el control móvil del PC.');clearPicture()}finally{busy=false}
+}
+function clearPicture(){if(old)URL.revokeObjectURL(old);old='';$('picture').removeAttribute('src')}
+async function image(){
+ if(fetching||!watching||document.hidden)return
+ fetching=true
+ try{
+ let r=await request('view')
+ if(!watching)return
+ if(r.status===204){clearPicture();message('Esperando imagen… Cierra los diálogos del PC.');return}
+ let src=URL.createObjectURL(await r.blob());if(!watching){URL.revokeObjectURL(src);return}
+ if(old)URL.revokeObjectURL(old);old=src;$('picture').src=src
+ if($('msg').textContent.includes('Esperando'))message('')
+ }catch(e){clearPicture();message(e.message);if(e.message.includes('Activa'))leave()}finally{fetching=false}
+}
+async function send(s){
+ try{await request('command',s);if(s.startsWith('voice:'))message('Orden enviada · '+s.slice(6));setTimeout(poll,300)}
+ catch(e){message('Revisa la conexión con el PC.')}
+}
+function heard(s){if(s.trim()){if(app&&allowed&&!watching)$('view').click();send('voice:'+s.trim())}else message('No se reconoció la frase. Inténtalo de nuevo.')}
+function leave(){
+ watching=false;document.body.classList.remove('watch');clearPicture()
+ if(document.fullscreenElement)document.exitFullscreen()
+ if(app)location.href='pcboss:normal'
+}
+$('view').onclick=()=>{
+ watching=true;document.body.classList.add('watch');message('Esperando imagen…')
+ if(app)location.href='pcboss:full'
+ else document.documentElement.requestFullscreen?.().catch(()=>{})
+ image()
+}
+$('leave').onclick=leave
+$('say').onclick=()=>{if(app)location.href='pcboss:voice';else{leave();$('text').focus();message('Usa el micrófono del teclado o abre la app Android.')}}
+for(const id of ['home','prev','next'])$(id).onclick=()=>send('open:'+id)
+$('submit').onclick=()=>{heard($('text').value);$('text').value=''}
+$('text').onkeydown=e=>{if(e.key==='Enter')$('submit').click()}
+$('reset').onclick=()=>{if(app)location.href='pcboss:reset';else{history.replaceState({},'','/');location.reload()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPicture();else{poll();image()}})
+setInterval(poll,1800);setInterval(image,1000);poll()
+</script></html>

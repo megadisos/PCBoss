@@ -1,0 +1,94 @@
+PCBoss 1.0  |  Guía rápida
+
+WINDOWS 10 / 11 DE 64 BITS
+Extrae la carpeta entera en una ubicación local. Ejecuta PCBoss.exe sin
+privilegios de administrador. Mantén las DLL y la carpeta voz junto al programa.
+Requiere .NET Framework 4.8 y Microsoft Edge WebView2 Runtime.
+https://developer.microsoft.com/microsoft-edge/webview2/
+Este ejecutable no tiene certificado de firma comercial.
+
+Al entrar se minimizan las ventanas compatibles del escritorio. Al minimizar
+o cerrar el panel se intenta devolverlas a su estado. Puedes desactivarlo
+en Ajustes para el siguiente inicio. Pulsa Esc o Mosaico para regresar.
+En aplicaciones externas usa el botón flotante o Ctrl + Alt + M.
+Cierra PCBoss con la X o Alt + F4. Los programas externos siguen abiertos.
+
+VENTANAS
+Pulsa Añadir para registrar una web HTTP/HTTPS o elegir un .exe de confianza.
+No agregues intérpretes de comandos, instaladores ni herramientas administrativas.
+Se crean páginas de 12 ventanas. Las flechas cambian de página. Usa Organizar
+para arrastrar o el menú de tres puntos para indicar una posición, cambiar de
+nombre, editar la URL o quitar la ventana. Añadir también recupera las originales.
+El explorador muestra hasta 1000 entradas por carpeta. Un archivo se selecciona
+en el Explorador de Windows para que tú decidas si abrirlo.
+
+Ahorro de RAM está activo de fábrica. Se carga cada web al entrar y se cierra
+su vista al volver. Guarda tus cambios antes de salir. El mosaico conserva
+una miniatura de la última vista web en memoria, no un vídeo de cada página.
+Puedes desactivar las miniaturas o mantener abiertas las webs en Ajustes.
+Algunos sitios limitan el acceso en navegadores integrados. Usa Navegador
+para abrirlos en tu navegador habitual. La sesión externa es independiente.
+La vista remota no muestra ese navegador externo.
+
+CÁMARAS
+Usa tu instalación habitual de Visor VTA+. Si está corriendo en
+http://127.0.0.1:8765/ basta con pulsar Cámaras. También puedes vincular
+VisorVTA.exe, o iniciar.bat o app.py de tu carpeta vta-viewer preparada.
+Para Python, ejecuta iniciar.bat al menos una vez antes de vincular.
+PCBoss usa --no-browser y respeta la configuración existente del visor.
+No importa tus contraseñas. El visor sigue funcionando al cerrar el panel.
+El mosaico intenta actualizar cada cuatro segundos una imagen de la primera
+cámara activa del visor. El reproductor completo se abre dentro de Cámaras.
+
+VOZ
+En Windows pulsa Voz para activar el reconocimiento local en español.
+La carpeta voz incluye el modelo de Vosk. Al apagarlo se libera el modelo.
+En Android pulsa Hablar para cada orden. No se necesita micrófono en el PC.
+Android puede usar internet para reconocer la voz. Si no tienes un servicio
+de voz compatible, escribe o dicta con el teclado y pulsa Enviar orden.
+
+Prueba «abre ventana cámaras», «abre tienda», «abre el asistente»,
+«abre correo», «abre notas», «abre archivos», «abre ventana tres»,
+«página siguiente» o «vuelve a mosaico». Habla con una pausa entre órdenes.
+Si no reconoce un nombre, usa otro más corto. Al cambiar nombres apaga y
+vuelve a activar Voz en el PC para actualizar el vocabulario.
+
+ANDROID Y CONTROL A DISTANCIA
+1. Instala PCBoss-Voz.apk en Android 7 o posterior. No requiere acceso general
+   al micrófono. Abre el reconocimiento de voz del sistema cuando pulsas Hablar.
+2. Para uso fuera de casa, instala Tailscale en ambos equipos e inicia sesión
+   en la misma red privada. https://tailscale.com/docs/how-to/quickstart
+   Confirma en Tailscale la IP del PC. No abras puertos en el router.
+3. En el PC pulsa Control móvil. Elige la IP de Tailscale (100.x.x.x) o la
+   IP de tu red local si solo usarás el control en casa. Para ver las imágenes
+   marca «Permitir ver el mosaico y la ventana activa». Pulsa Generar QR.
+4. Escanea con la cámara de Android y toca Abrir PCBoss Voz. Verifica
+   la IP antes de confirmar. También puedes introducir IP y clave en la app.
+   Si el QR abre un navegador, allí también hay un control por botones.
+   Cierra el cuadro del QR en el PC para que se pueda mostrar la imagen.
+5. Toca Ver mosaico. Gira el celular a horizontal. Di «abre ventana cámaras»
+   después de pulsar Hablar. Mosaico o «vuelve a mosaico» regresa en ambos.
+   Control sale de la vista ampliada. Se pide una imagen cada segundo, con
+   retraso según la red. Es una vista del panel, no vídeo fluido, audio
+   bidireccional ni control de ratón. Algunas apps externas, elevadas,
+   aceleradas por GPU o protegidas pueden verse negras o no maximizarse.
+6. Deja Windows despierto, con la sesión abierta y PCBoss visible. Las órdenes
+   cambian también la pantalla física. No permite desbloquear Windows.
+   Si el firewall impide conectar, revisa el acceso a TCP 18765 solo en la red
+   privada elegida. No desactives el firewall ni expongas este puerto a internet.
+
+PRIVACIDAD
+El control se inicia desactivado. Usa HTTP sin cifrar en la interfaz elegida.
+Para compartir pantalla usa Tailscale. Cualquier persona que tenga acceso
+de red y clave puede abrir tus ventanas y ver lo que compartes. Evita mostrar
+contraseñas o datos privados. Las notas y las miniaturas pueden aparecer en
+el mosaico. Desactiva la imagen antes de iniciar sesión. No compartas el QR.
+En Control móvil pulsa Desconectar para invalidar la clave. Desvincular
+en Android solo borra la conexión en el celular. Al reiniciar el panel debes
+vincularlo de nuevo. El control no incluye ningún servicio en la nube propio.
+
+Los datos de la aplicación se guardan en %LOCALAPPDATA%\PCBoss. Las notas,
+las rutas, la configuración y su copia anterior son archivos locales sin
+cifrar. El perfil WebView2 guarda sesiones separadas de tu navegador.
+No subas esa carpeta a GitHub. Para borrar tus datos, cierra el programa,
+respalda tus notas y elimina la carpeta de datos únicamente si así lo deseas.
